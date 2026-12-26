@@ -1,0 +1,31 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project (unzips an uploaded zip if needed)
+        run: |
+          if [ -z "$(find . -name 'settings.gradle*' -print -quit)" ]; then
+            unzip -oq "$(ls VillageCricketPro*.zip | sort -V | tail -1)"
+          fi
+          echo "PROJECT=$(dirname "$(find . -name 'settings.gradle*' -print -quit)")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build
+        run: |
+          set -o pipefail
+          cd "$PROJECT"
+          gradle assembleDebug --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build-log.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: village-cricket-apk
+          path: '**/app/build/outputs/apk/debug/app-debug.apk'
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build-log.txt
